@@ -249,7 +249,7 @@ export class Party {
 		}
 		this.guests.delete(guestId);
 		this.queue = this.queue.filter((i) => i.addedBy !== guestId);
-		for (const item of this.queue) delete item.upvotes[guestId];
+		for (const item of this.songs()) delete item.upvotes[guestId];
 		const conns = [...this.conns].filter(([, id]) => id === guestId).map(([c]) => c);
 		for (const c of conns) this.disconnect(c);
 		return conns;
@@ -467,9 +467,9 @@ export class Party {
 		return null;
 	}
 
-	/** Gives a queued song `by`'s upvote, or takes it back. Nobody upvotes their own. */
+	/** Gives a song, queued or playing, `by`'s fire, or takes it back. Nobody fires their own. */
 	upvote(by: GuestId, itemId: string, now: number): Result {
-		const item = this.queue.find((i) => i.id === itemId);
+		const item = this.songs().find((i) => i.id === itemId);
 		if (!item) return 'bad-request';
 		if (!this.guests.has(by) || item.addedBy === by) return 'not-allowed';
 		if (Object.hasOwn(item.upvotes, by)) delete item.upvotes[by];
@@ -544,6 +544,11 @@ export class Party {
 	}
 
 	// --- internals ---
+
+	/** Everything guests can react to: the queue and whatever is playing. */
+	private songs(): QueueItem[] {
+		return this.nowPlaying ? [this.nowPlaying.item, ...this.queue] : this.queue;
+	}
 
 	is(id: GuestId, role: Role): boolean {
 		return this.guests.get(id)?.role === role;

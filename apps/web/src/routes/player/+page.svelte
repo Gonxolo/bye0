@@ -3,7 +3,9 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import QRCode from 'qrcode';
-	import { ORDERINGS, type QueueItem } from '@bye0/shared';
+	import { fireCount, heat } from '@bye0/shared';
+	import Flame from '#lib/Flame.svelte';
+	import Flames from '#lib/Flames.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { PartyClient } from '#lib/party.svelte.ts';
 	import { loadYouTube } from '#lib/youtube.ts';
@@ -27,8 +29,6 @@
 
 	const s = $derived(party.state);
 	const np = $derived(s?.nowPlaying ?? null);
-	const showUpvotes = $derived(s ? ORDERINGS[s.settings.ordering]?.usesUpvotes : false);
-	const upvotes = (item: QueueItem) => Object.keys(item.upvotes).length;
 	const allowed = $derived(party.me !== undefined && party.me.role !== 'guest');
 	// Another device may take over; then this one goes back to the start button.
 	const active = $derived(tapped && s?.playerId === party.you);
@@ -145,6 +145,9 @@
 			{/if}
 		</div>
 
+		<!-- Beside the video, never over it. -->
+		<div class="fire"><Flames heat={np ? heat(np.item, s.guests) : 0} max={36} /></div>
+
 		<section class="now">
 			{#if party.status === 'connecting'}
 				<p class="dim" role="status">{m.reconnecting()}</p>
@@ -153,6 +156,9 @@
 			{#if np}
 				<p><strong>{np.item.title}</strong></p>
 				<p class="dim">{np.item.artists.join(', ')}</p>
+				{#if fireCount(np.item)}
+					<p class="count" aria-label={m.fire_count({ count: fireCount(np.item) })}><Flame size="1em" />{fireCount(np.item)}</p>
+				{/if}
 			{:else}
 				<p class="dim">{m.nothing_playing()}</p>
 			{/if}
@@ -161,10 +167,15 @@
 		<section class="next">
 			<h2>{m.up_next()}</h2>
 			{#each s.queue as item (item.id)}
-				<p class="ellipsis">
-					{item.title}
-					<span class="dim">{item.artists.join(', ')}{showUpvotes && upvotes(item) ? ` · ▲ ${upvotes(item)}` : ''}</span>
-				</p>
+				<div class="song">
+					<p class="ellipsis">
+						{item.title}
+						<span class="dim">{item.artists.join(', ')}</span>
+					</p>
+					{#if fireCount(item)}
+						<p class="count" aria-label={m.fire_count({ count: fireCount(item) })}><Flame size="0.8em" />{fireCount(item)}</p>
+					{/if}
+				</div>
 			{:else}
 				<p class="dim">{m.queue_empty()}</p>
 			{/each}
@@ -192,6 +203,7 @@
 			'video join' auto / minmax(0, 1fr) 340px;
 		height: 100dvh;
 		background: var(--surface);
+		isolation: isolate;
 	}
 	.video {
 		grid-area: video;
@@ -228,9 +240,31 @@
 		min-width: 0;
 		padding: 12px 20px;
 	}
+	.fire {
+		position: relative;
+		grid-area: now-start / now-start / next-end / next-end;
+	}
+	.count {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		font-weight: 700;
+		color: var(--accent);
+	}
 	.now {
 		grid-area: now;
 		padding-top: 20px;
+	}
+	.now .count {
+		gap: 8px;
+		font-size: 2.1rem;
+		line-height: 1;
+	}
+	.song {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--gap);
 	}
 	.next {
 		grid-area: next;
@@ -272,9 +306,14 @@
 		.queue .next {
 			gap: 20px;
 			padding: 32px 40px;
-			background: var(--bg);
 			font-size: 2rem;
 			line-height: 1.2;
+		}
+		/* Paints the big list's background, so the flames can rise between it and the songs. */
+		.queue .fire {
+			grid-area: next;
+			z-index: -2;
+			background: var(--bg);
 		}
 		.queue .next .dim {
 			display: block;

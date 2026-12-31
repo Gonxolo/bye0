@@ -16,7 +16,7 @@ export type ClientMessage =
 	| { t: 'bump'; itemId: string }
 	/** Two queued songs trade places. */
 	| { t: 'swap'; itemId: string; otherId: string }
-	/** Give a queued song your upvote, or take it back. */
+	/** Give fire to a queued song or the one playing, or take it back. */
 	| { t: 'upvote'; itemId: string }
 	/** Choose which candidate plays: the adder while `confirmBy` is open, the host any time. */
 	| { t: 'pick'; itemId: string; candidateIndex: number }

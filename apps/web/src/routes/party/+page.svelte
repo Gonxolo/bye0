@@ -5,6 +5,7 @@
 		canSwap,
 		CONFIRM_MS,
 		GOVERNANCES,
+		heat,
 		isLocked,
 		ORDERINGS,
 		skipVotesNeeded,
@@ -14,6 +15,9 @@
 		type Resolution
 	} from '@bye0/shared';
 	import CandidatePicker from '#lib/CandidatePicker.svelte';
+	import FireBanner from '#lib/FireBanner.svelte';
+	import FireButton from '#lib/FireButton.svelte';
+	import Flames from '#lib/Flames.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { party } from '#lib/party.svelte.ts';
@@ -213,19 +217,32 @@
 			</section>
 		{/if}
 
-		<section class="card">
-			<h2>{m.now_playing()}</h2>
+		<section class="card now" style:--heat={np ? heat(np.item, members) : 0}>
 			{#if np}
+				<Flames heat={heat(np.item, members)} />
 				<div class="row">
-					<div class="grow">
-						<p class="ellipsis"><strong>{np.item.title}</strong></p>
-						<p class="dim ellipsis">{subtitle(np.item)}</p>
+					<div class="grow playing">
+						<h2>{m.now_playing()}</h2>
+						<div>
+							<p class="ellipsis"><strong>{np.item.title}</strong></p>
+							<p class="dim ellipsis">{subtitle(np.item)}</p>
+						</div>
+						<div class="actions">
+							{#if tally && (skip?.kind === 'vote' || voted)}
+								<button class="small" disabled={voted} onclick={() => party.send({ t: 'skip' })}>
+									{(voted ? m.skip_voted : m.skip_vote)(tally)}
+								</button>
+							{:else}
+								<button class="small" disabled={skip?.kind !== 'apply'} onclick={() => party.send({ t: 'skip' })}>{m.skip()}</button>
+							{/if}
+							{#if canPick(np.item)}
+								<button class="small" aria-expanded={picking === np.item.id} onclick={() => (picking = picking === np.item.id ? null : np.item.id)}>
+									{m.change_version()}
+								</button>
+							{/if}
+						</div>
 					</div>
-					{#if canPick(np.item)}
-						<button class="small" aria-expanded={picking === np.item.id} onclick={() => (picking = picking === np.item.id ? null : np.item.id)}>
-							{m.change_version()}
-						</button>
-					{/if}
+					<FireButton item={np.item} big />
 				</div>
 				{#if picking === np.item.id}
 					<CandidatePicker item={np.item} onpick={(i) => pick(np.item.id, i)} />
@@ -235,14 +252,8 @@
 				{:else if np.paused}
 					<p class="dim">{m.paused()}</p>
 				{/if}
-				{#if tally && (skip?.kind === 'vote' || voted)}
-					<button disabled={voted} onclick={() => party.send({ t: 'skip' })}>
-						{(voted ? m.skip_voted : m.skip_vote)(tally)}
-					</button>
-				{:else}
-					<button disabled={skip?.kind !== 'apply'} onclick={() => party.send({ t: 'skip' })}>{m.skip()}</button>
-				{/if}
 			{:else}
+				<h2>{m.now_playing()}</h2>
 				<p class="dim">{s.started ? m.nothing_playing() : m.not_started()}</p>
 			{/if}
 			{#if canManage && !s.playerId}
@@ -303,7 +314,7 @@
 			{#each s.queue as item, index (item.id)}
 				{@const earlier = swapTarget(index, -1)}
 				{@const later = swapTarget(index, 1)}
-				<div class="row song">
+				<div class="row song" style:--heat={heat(item, members)}>
 					<div class="grow">
 						<p class="ellipsis">{item.title}</p>
 						<p class="dim ellipsis">{subtitle(item)}</p>
@@ -326,17 +337,6 @@
 							↓
 						</button>
 					{/if}
-					{#if ordering?.usesUpvotes}
-						<button
-							class="small upvote"
-							aria-label={m.upvote()}
-							aria-pressed={party.you !== null && Object.hasOwn(item.upvotes, party.you)}
-							disabled={item.addedBy === party.you}
-							onclick={() => party.send({ t: 'upvote', itemId: item.id })}
-						>
-							▲ {Object.keys(item.upvotes).length}
-						</button>
-					{/if}
 					{#if canPick(item)}
 						<button class="small" aria-expanded={picking === item.id} onclick={() => (picking = picking === item.id ? null : item.id)}>
 							{m.change_version()}
@@ -348,6 +348,7 @@
 					{#if may({ type: 'remove', item })}
 						<button class="small danger" onclick={() => party.send({ t: 'remove', itemId: item.id })}>{m.remove()}</button>
 					{/if}
+					<FireButton {item} />
 				</div>
 				{#if picking === item.id}
 					<CandidatePicker {item} onpick={(i) => pick(item.id, i)} />
@@ -491,6 +492,8 @@
 		{/if}
 	</main>
 
+	<FireBanner />
+
 	{#if party.error}
 		<p class="toast" role="alert">{errorText(party.error)}</p>
 	{/if}
@@ -548,19 +551,33 @@
 	.lobby {
 		outline: 2px solid var(--accent);
 	}
+	.now {
+		position: relative;
+		isolation: isolate;
+		box-shadow: 0 0 calc(var(--heat) * 48px) calc(var(--heat) * 5px) color-mix(in srgb, var(--accent) 80%, transparent);
+		transition: box-shadow 0.4s;
+	}
+	.playing {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 10px;
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
 	/* Too many buttons for one line: they drop under the title. */
 	.song {
+		margin: -3px -8px;
+		padding: 6px 8px;
+		border-radius: 10px;
+		background: color-mix(in srgb, var(--accent) calc(var(--heat) * 28%), transparent);
+		transition: background 0.4s;
 		flex-wrap: wrap;
 		justify-content: flex-end;
 	}
 	.song > .grow {
 		flex-basis: 50%;
-	}
-	.upvote {
-		white-space: nowrap;
-	}
-	.upvote[aria-pressed='true'] {
-		background: var(--accent);
-		color: var(--accent-text);
 	}
 </style>

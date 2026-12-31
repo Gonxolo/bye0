@@ -37,8 +37,8 @@ in the two democracies you choose how many of the guests a skip needs. guests wh
 count, so the bar drops as phones go to sleep. tick **Guests who are offline still count for skip votes** if
 you'd rather it didn't.
 
-"queue order" can also go by votes: **Most voted first** plays the songs with the most ▲, and **Hot** does
-the same but lets old votes fade (a vote is worth half after ten minutes), so recent favourites win.
+"queue order" can also go by fire: **Most fire first** plays the songs with the most fire, and **Hot** does
+the same but lets old fire fade (it's worth half after ten minutes), so recent favourites win.
 
 whatever the rules, you can kick people, and make a friend co-host so their device can take over the music
 if yours dies.
@@ -51,9 +51,10 @@ on a wide screen, **Bigger queue** shrinks the video and gives the room to the l
 1. scan the QR code (or open bye0 and type the code), then pick a nickname.
 2. paste a song link and hit **Add**.
 3. watch the queue, vote to skip, take back your own songs if you change your mind. **↑** and **↓** change
-   which of your songs plays first (not when the queue is shuffled or goes by votes).
-4. if the host set the queue to go by votes, tap **▲** on the songs you want to hear sooner. tap it again
-   to take your vote back.
+   which of your songs plays first (not when the queue is shuffled or goes by fire).
+4. give fire to the songs you like, playing or queued: tap the flame, and tap it again to take it back.
+   whoever added the song gets told, and the more of the room gives fire, the more the screens burn. if the
+   host set the queue to go by fire, it also makes songs play sooner.
 
 you can also send songs straight from your music app, once you've joined:
 

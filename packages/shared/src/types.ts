@@ -44,7 +44,7 @@ export interface QueueItem {
 	 * nears the front. Until then `candidates` is empty and it can't play.
 	 */
 	source?: string;
-	/** Who upvoted it, and when. Kept under any ordering; only some use them. */
+	/** Who gave it fire, and when. Guests can under any ordering; only some move songs by it. */
 	upvotes: Record<GuestId, number>;
 	/**
 	 * Set when the matching service wasn't sure of the match: until then (server time) whoever

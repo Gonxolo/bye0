@@ -209,6 +209,23 @@ describe('Party', () => {
 		expect(party.state(9).queue).toMatchObject([{ title: 'b1', upvotes: { [host]: 6 } }]);
 	});
 
+	test('fire: the playing song takes it too, keeps what it got in the queue, and loses a kicked guest\'s', () => {
+		const { party, host, ana, beto } = setup();
+		party.add(ana, track('a1'), 1);
+		const [a1] = party.state(1).queue;
+		party.upvote(beto, a1!.id, 2);
+		party.start(host, 3);
+		const fires = () => party.state(9).nowPlaying!.item.upvotes;
+		expect(party.nowPlaying!.item.id).toBe(a1!.id);
+		expect(party.upvote(host, a1!.id, 4)).toBeNull();
+		expect(fires()).toEqual({ [beto]: 2, [host]: 4 });
+		expect(party.upvote(ana, a1!.id, 5)).toBe('not-allowed');
+		expect(party.upvote(host, a1!.id, 6)).toBeNull();
+		expect(fires()).toEqual({ [beto]: 2 });
+		party.kick(host, beto);
+		expect(fires()).toEqual({});
+	});
+
 	test('swap: guests rearrange their own songs; under anarchy anyone moves anything the order allows', () => {
 		const { party, host, ana, beto } = setup();
 		for (const [i, title] of ['a1', 'a2', 'a3'].entries()) party.add(ana, track(title), i);
