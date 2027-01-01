@@ -8,6 +8,7 @@
 	let { sound, chosen, song, onfail }: { sound: MediaStream; chosen: VisualId | null; song: string; onfail: () => void } = $props();
 
 	let canvas: HTMLCanvasElement;
+	let flat: HTMLCanvasElement;
 	let visualizer = $state.raw<Visualizer>();
 	let gone = false;
 	let shown: VisualId | null = null;
@@ -15,7 +16,7 @@
 
 	onMount(async () => {
 		try {
-			const started = await startVisualizer(canvas, sound);
+			const started = await startVisualizer(canvas, flat, sound);
 			if (gone) started.destroy();
 			else visualizer = started;
 		} catch (err) {
@@ -43,6 +44,7 @@
 </script>
 
 <canvas bind:this={canvas} aria-hidden="true"></canvas>
+<canvas bind:this={flat} aria-hidden="true" hidden></canvas>
 
 <style>
 	canvas {

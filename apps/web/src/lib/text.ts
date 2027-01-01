@@ -55,6 +55,7 @@ const HINTS: Record<string, () => string> = {
 export const hint = (id: string) => HINTS[id]?.() ?? '';
 
 const VISUAL_NAMES: Record<VisualId, () => string> = {
+	bars: m.visual_bars,
 	sunset: m.visual_sunset,
 	storm: m.visual_storm,
 	'fata-morgana': m.visual_fata_morgana,

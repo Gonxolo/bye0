@@ -1,7 +1,8 @@
 import type { VisualId } from '@bye0/shared';
+import { createBars } from '#lib/bars.ts';
 
 /** The MilkDrop preset behind each visualizer, by its author's name for it. */
-const PRESETS: Record<VisualId, string> = {
+const PRESETS: Record<Exclude<VisualId, 'bars'>, string> = {
 	sunset: 'martin - extreme heat',
 	storm: 'martin - stormy sea (2010 update)',
 	'fata-morgana': 'martin [shadow harlequins shape code] - fata morgana',
@@ -56,8 +57,11 @@ export interface Visualizer {
 	destroy(): void;
 }
 
-/** Draws to `canvas`, at whatever size it has, moving to `sound`. Throws without WebGL 2. */
-export async function startVisualizer(canvas: HTMLCanvasElement, sound: MediaStream): Promise<Visualizer> {
+/**
+ * Draws the music in `sound`, at whatever size the canvases have: presets on `canvas`, bars on
+ * `flat`, since a canvas can't switch between 3D and 2D. Throws without WebGL 2.
+ */
+export async function startVisualizer(canvas: HTMLCanvasElement, flat: HTMLCanvasElement, sound: MediaStream): Promise<Visualizer> {
 	// Close to a megabyte, so only for the screens that use it.
 	const [butterchurn, presets] = (await Promise.all([import('butterchurn'), import('butterchurn-presets')])).map(unwrap) as [
 		typeof import('butterchurn').default,
@@ -71,8 +75,10 @@ export async function startVisualizer(canvas: HTMLCanvasElement, sound: MediaStr
 	};
 	const resize = () => {
 		const [width, height] = size();
-		canvas.width = width;
-		canvas.height = height;
+		for (const c of [canvas, flat]) {
+			c.width = width;
+			c.height = height;
+		}
 		engine?.setRendererSize(width, height);
 	};
 	let engine: ReturnType<typeof butterchurn.createVisualizer> | undefined;
@@ -84,18 +90,28 @@ export async function startVisualizer(canvas: HTMLCanvasElement, sound: MediaStr
 		throw err;
 	}
 	const running = engine;
-	running.connectAudio(audio.createMediaStreamSource(sound));
+	const source = audio.createMediaStreamSource(sound);
+	running.connectAudio(source);
+	const drawBars = createBars(flat, source);
 	const observer = new ResizeObserver(resize);
 	observer.observe(canvas);
 	let first = true;
+	let barsOn = false;
+	let last = performance.now();
 	let frame = 0;
 	const draw = () => {
-		if (!first) running.render();
+		const now = performance.now();
+		if (barsOn) drawBars((now - last) / 1000);
+		else if (!first) running.render();
+		last = now;
 		frame = requestAnimationFrame(draw);
 	};
 	draw();
 	return {
 		show(id) {
+			barsOn = id === 'bars';
+			flat.hidden = !barsOn;
+			if (id === 'bars') return;
 			running.loadPreset(all[PRESETS[id]]!, first ? 0 : BLEND_SECONDS);
 			first = false;
 		},

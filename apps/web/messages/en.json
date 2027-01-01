@@ -62,6 +62,7 @@
 	"visual_stop": "Turn visualizer off",
 	"visual_no_sound": "The visualizer needs this tab's sound. Try again and share this tab with its audio.",
 	"visual_failed": "This device can't draw the visualizer.",
+	"visual_bars": "Classic bars",
 	"visual_sunset": "Sunset",
 	"visual_storm": "Storm",
 	"visual_fata_morgana": "Fata morgana",
