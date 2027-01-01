@@ -9,19 +9,23 @@
 		isLocked,
 		ORDERINGS,
 		skipVotesNeeded,
+		VISUALS,
 		type PartyContext,
 		type PartySettings,
 		type QueueItem,
-		type Resolution
+		type Resolution,
+		type VisualId
 	} from '@bye0/shared';
 	import CandidatePicker from '#lib/CandidatePicker.svelte';
+	import EmoteDock from '#lib/EmoteDock.svelte';
 	import FireBanner from '#lib/FireBanner.svelte';
 	import FireButton from '#lib/FireButton.svelte';
+	import Flame from '#lib/Flame.svelte';
 	import Flames from '#lib/Flames.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { party } from '#lib/party.svelte.ts';
-	import { duration, errorText, label } from '#lib/text.ts';
+	import { duration, errorText, label, visualName } from '#lib/text.ts';
 
 	// Choices for the host's limits; null turns a limit off.
 	const MAX_DURATION_CHOICES = [null, 5, 7, 10, 15, 20, 30].map((min) => min && min * 60_000);
@@ -125,7 +129,10 @@
 
 	const nameOf = (id: string) => s?.guests.find((g) => g.id === id)?.nickname ?? '?';
 	const subtitle = (item: QueueItem) =>
-		[item.artists.join(', '), s?.settings.showAttribution ? m.added_by({ name: nameOf(item.addedBy) }) : '']
+		(item.returned
+			? [m.came_back(), item.artists.join(', ')]
+			: [item.artists.join(', '), s?.settings.showAttribution ? m.added_by({ name: nameOf(item.addedBy) }) : '']
+		)
 			.filter(Boolean)
 			.join(' · ');
 
@@ -354,8 +361,18 @@
 					<CandidatePicker {item} onpick={(i) => pick(item.id, i)} />
 				{/if}
 			{:else}
-				<p class="dim">{m.queue_empty()}</p>
+				{#if !s.comeback}<p class="dim">{m.queue_empty()}</p>{/if}
 			{/each}
+			{#if s.comeback}
+				<p class="dim">{m.comeback_hint()}</p>
+				<div class="row comeback">
+					<div class="grow">
+						<p class="ellipsis">{s.comeback.title}</p>
+						<p class="dim ellipsis">{s.comeback.artists.join(', ')}</p>
+					</div>
+					<p class="fires" role="img" aria-label={m.fire_count({ count: s.comeback.fires })}><Flame size={14} />{s.comeback.fires}</p>
+				</div>
+			{/if}
 		</section>
 
 		{#if party.isHost}
@@ -409,6 +426,14 @@
 				<label class="row">
 					<input
 						type="checkbox"
+						checked={s.settings.autoPick}
+						onchange={(e) => party.send({ t: 'settings', patch: { autoPick: e.currentTarget.checked } })}
+					/>
+					{m.auto_pick()}
+				</label>
+				<label class="row">
+					<input
+						type="checkbox"
 						checked={s.settings.allowCollections}
 						onchange={(e) => party.send({ t: 'settings', patch: { allowCollections: e.currentTarget.checked } })}
 					/>
@@ -421,6 +446,18 @@
 						onchange={(e) => party.send({ t: 'settings', patch: { showAttribution: e.currentTarget.checked } })}
 					/>
 					{m.show_attribution()}
+				</label>
+				<label>
+					<span class="dim">{m.visual()}</span>
+					<select
+						value={s.settings.visual ?? ''}
+						onchange={(e) => party.send({ t: 'settings', patch: { visual: (e.currentTarget.value || null) as VisualId | null } })}
+					>
+						<option value="">{m.visual_every_song()}</option>
+						{#each VISUALS as id (id)}
+							<option value={id}>{visualName(id)}</option>
+						{/each}
+					</select>
 				</label>
 			</section>
 
@@ -490,6 +527,7 @@
 		{#if party.isHost}
 			<button class="danger" onclick={end}>{m.end_party()}</button>
 		{/if}
+		<EmoteDock />
 	</main>
 
 	<FireBanner />
@@ -517,6 +555,22 @@
 		color: var(--accent-text);
 		font-weight: 700;
 		text-decoration: none;
+	}
+	/* The last card can scroll clear of the emote button. */
+	.page:has(header) {
+		padding-bottom: 88px;
+	}
+	.comeback {
+		padding: 10px 12px;
+		border: 1.5px dashed color-mix(in srgb, var(--text-dim) 60%, transparent);
+		border-radius: 10px;
+	}
+	.fires {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+		font-weight: 700;
+		color: var(--accent);
 	}
 	input[type='range'] {
 		width: 100%;

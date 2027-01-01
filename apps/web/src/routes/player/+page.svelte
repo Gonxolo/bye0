@@ -4,10 +4,13 @@
 	import { resolve } from '$app/paths';
 	import QRCode from 'qrcode';
 	import { fireCount, heat } from '@bye0/shared';
+	import Emotes from '#lib/Emotes.svelte';
 	import Flame from '#lib/Flame.svelte';
 	import Flames from '#lib/Flames.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { PartyClient } from '#lib/party.svelte.ts';
+	import Visualizer from '#lib/Visualizer.svelte';
+	import { canHearTab, hearTab } from '#lib/visualizer.ts';
 	import { loadYouTube } from '#lib/youtube.ts';
 
 	const HEARTBEAT_MS = 2_000;
@@ -26,6 +29,11 @@
 	let loaded = '';
 	/** `video`: big video with a side rail. `queue`: small video, big queue. Kept per device. */
 	let layout = $state<'video' | 'queue'>(localStorage.getItem(LAYOUT_KEY) === 'queue' ? 'queue' : 'video');
+
+	/** This tab's own sound, while the visualizer is on. Not kept: the browser asks again every time. */
+	let sound = $state.raw<MediaStream | null>(null);
+	let visualError = $state('');
+	const hearsTab = canHearTab();
 
 	const s = $derived(party.state);
 	const np = $derived(s?.nowPlaying ?? null);
@@ -81,6 +89,7 @@
 	document.addEventListener('visibilitychange', keepAwake);
 
 	onDestroy(() => {
+		stopVisual();
 		clearInterval(heartbeat);
 		document.removeEventListener('visibilitychange', keepAwake);
 		wakeLock?.release();
@@ -91,6 +100,19 @@
 	function switchLayout() {
 		layout = layout === 'video' ? 'queue' : 'video';
 		localStorage.setItem(LAYOUT_KEY, layout);
+	}
+
+	async function startVisual() {
+		visualError = '';
+		const heard = await hearTab();
+		if (!heard) return void (visualError = m.visual_no_sound());
+		sound = heard;
+		// From the browser's own "stop sharing".
+		heard.getAudioTracks()[0]!.addEventListener('ended', stopVisual);
+	}
+	function stopVisual() {
+		sound?.getTracks().forEach((t) => t.stop());
+		sound = null;
 	}
 
 	async function start() {
@@ -128,7 +150,7 @@
 {:else if !s}
 	<main class="page"><p class="dim">{m.connecting()}</p></main>
 {:else}
-	<main class="stage" class:queue={layout === 'queue'}>
+	<main class="stage" class:queue={!sound && layout === 'queue'} class:visual={sound}>
 		<!-- Nothing may be drawn over the video (YouTube's Required Minimum Functionality). -->
 		<div class="video">
 			<div class="frame" class:hidden={!active}><div bind:this={frame}></div></div>
@@ -147,6 +169,20 @@
 
 		<!-- Beside the video, never over it. -->
 		<div class="fire"><Flames heat={np ? heat(np.item, s.guests) : 0} max={36} /></div>
+		<div class="air"><Emotes {party} /></div>
+		{#if sound}
+			<div class="visualizer">
+				<Visualizer
+					{sound}
+					chosen={s.settings.visual}
+					song={np?.item.id ?? ''}
+					onfail={() => {
+						stopVisual();
+						visualError = m.visual_failed();
+					}}
+				/>
+			</div>
+		{/if}
 
 		<section class="now">
 			{#if party.status === 'connecting'}
@@ -155,7 +191,7 @@
 			<h2>{m.now_playing()}</h2>
 			{#if np}
 				<p><strong>{np.item.title}</strong></p>
-				<p class="dim">{np.item.artists.join(', ')}</p>
+				<p class="dim">{[np.item.returned ? m.came_back() : '', np.item.artists.join(', ')].filter(Boolean).join(' · ')}</p>
 				{#if fireCount(np.item)}
 					<p class="count" aria-label={m.fire_count({ count: fireCount(np.item) })}><Flame size="1em" />{fireCount(np.item)}</p>
 				{/if}
@@ -177,7 +213,18 @@
 					{/if}
 				</div>
 			{:else}
-				<p class="dim">{m.queue_empty()}</p>
+				{#if s.comeback}
+					<p class="dim">{m.comeback_hint()}</p>
+					<div class="song comeback">
+						<p class="ellipsis">
+							{s.comeback.title}
+							<span class="dim">{s.comeback.artists.join(', ')}</span>
+						</p>
+						<p class="count" aria-label={m.fire_count({ count: s.comeback.fires })}><Flame size="0.8em" />{s.comeback.fires}</p>
+					</div>
+				{:else}
+					<p class="dim">{m.queue_empty()}</p>
+				{/if}
 			{/each}
 		</section>
 
@@ -187,9 +234,19 @@
 				<p class="dim">{m.player_join({ host: location.host })}</p>
 				<p class="code">{s.code}</p>
 			</div>
-			<button class="small layout" onclick={switchLayout}>
-				{layout === 'video' ? m.player_layout_queue() : m.player_layout_video()}
-			</button>
+			<div class="layout">
+				{#if sound}
+					<button class="small" onclick={stopVisual}>{m.visual_stop()}</button>
+				{:else}
+					<button class="small" onclick={switchLayout}>
+						{layout === 'video' ? m.player_layout_queue() : m.player_layout_video()}
+					</button>
+					{#if hearsTab && active}
+						<button class="small" onclick={startVisual}>{m.visual_start()}</button>
+					{/if}
+				{/if}
+				{#if visualError}<p class="dim" role="status">{visualError}</p>{/if}
+			</div>
 		</section>
 	</main>
 {/if}
@@ -244,6 +301,23 @@
 		position: relative;
 		grid-area: now-start / now-start / next-end / next-end;
 	}
+	/* Over the songs, never the video. */
+	.air {
+		position: relative;
+		grid-area: now-start / now-start / next-end / next-end;
+		pointer-events: none;
+		z-index: 1;
+	}
+	.visualizer {
+		grid-area: visual;
+		position: relative;
+		background: #000;
+	}
+	.comeback {
+		padding: 8px 10px;
+		border: 1.5px dashed color-mix(in srgb, var(--text-dim) 60%, transparent);
+		border-radius: 10px;
+	}
 	.count {
 		display: flex;
 		align-items: center;
@@ -288,7 +362,16 @@
 		letter-spacing: 0.2em;
 	}
 	.layout {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
 		grid-column: 1 / -1;
+	}
+	.layout button {
+		flex: 1;
+	}
+	.layout p {
+		flex-basis: 100%;
 	}
 
 	/* Small video, big queue. */
@@ -315,12 +398,26 @@
 			z-index: -2;
 			background: var(--bg);
 		}
+		.queue .air {
+			grid-area: next;
+		}
 		.queue .next .dim {
 			display: block;
 			font-size: 1.2rem;
 		}
 		.queue .join {
 			align-self: end;
+		}
+		/* Small video, and the rest of the screen for the visualizer. */
+		.stage.visual {
+			grid-template:
+				'video visual' auto
+				'now visual' auto
+				'next visual' minmax(0, 1fr)
+				'join visual' auto / minmax(360px, 32.8%) minmax(0, 1fr);
+		}
+		.visual .video {
+			aspect-ratio: 16 / 9;
 		}
 	}
 
@@ -336,7 +433,8 @@
 		.video {
 			aspect-ratio: 16 / 9;
 		}
-		.layout {
+		.layout,
+		.visualizer {
 			display: none;
 		}
 	}

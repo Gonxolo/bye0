@@ -55,6 +55,9 @@ on a wide screen, **Bigger queue** shrinks the video and gives the room to the l
 4. give fire to the songs you like, playing or queued: tap the flame, and tap it again to take it back.
    whoever added the song gets told, and the more of the room gives fire, the more the screens burn. if the
    host set the queue to go by fire, it also makes songs play sooner.
+   if the queue runs dry, songs that got fire come back, recent fire counting more, until someone adds another.
+   a song rests for an hour first, and skipped ones don't return. the host can turn this off.
+5. tap **React** to float an emote up the player's screen with your name on it.
 
 you can also send songs straight from your music app, once you've joined:
 
@@ -92,7 +95,8 @@ bye0 is in early development.
 | searching for a song by name | ✅ (with the matching service) |
 | more party styles (song battles, minigames to settle skips, a rotating DJ crown…) | 🚧 |
 | "your song is next" notifications | 🚧 |
-| skins and a visualizer | later |
+| visualizers on the player's screen | ✅ in Chrome or Edge on a computer; other browsers 🚧 |
+| skins | later |
 
 ## Run your own
 
